@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Quiz Địa Lí 10</title>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+<style>
+body {
+  font-family: Arial;
+  background: linear-gradient(135deg,#667eea,#764ba2);
+  margin:0;
+}
+.container {
+  max-width:900px;
+  margin:30px auto;
+  background:white;
+  padding:20px;
+  border-radius:15px;
+}
+h2 {text-align:center;}
+
+.question {
+  background:#f1f3f5;
+  padding:10px;
+  border-radius:10px;
+  margin-bottom:10px;
+}
+
+button {
+  padding:10px 20px;
+  background:#007bff;
+  color:white;
+  border:none;
+  border-radius:8px;
+  margin-top:10px;
+}
+
+button:hover {background:#0056b3;}
+
+input[type="text"] {
+  padding:8px;
+  width:200px;
+}
+
+#leaderboard li {margin:5px 0;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>📘 Trắc nghiệm Địa Lí 10</h2>
+
+<input id="name" placeholder="Nhập tên..." />
+<button onclick="start()">Bắt đầu</button>
+
+<form id="quiz"></form>
+
+<button onclick="submitQuiz()">Nộp bài</button>
+
+<h3 id="result"></h3>
+
+<h3>🏆 Bảng xếp hạng</h3>
+<ul id="leaderboard"></ul>
+
+</div>
+
+<script>
+
+// 🔥 FIREBASE CONFIG (của bạn)
+firebase.initializeApp({
+  apiKey: "AIzaSyAM_HH5AOYHR2yaV-lm5334EOEKlFvF9iA",
+  authDomain: "dialy-62f13.firebaseapp.com",
+  projectId: "dialy-62f13"
+});
+
+const db = firebase.firestore();
+let player = "";
+
+// ===== 44 CÂU =====
+const questions = [
+{q:"1. Tỉ suất sinh thô là tương quan giữa số trẻ sinh ra trong năm so với dân số trung bình ở?",options:["Đầu năm","Giữa năm","Cùng thời điểm","Cuối năm"],answer:2},
+{q:"2. Nguyên nhân chính làm nữ nhiều hơn ở nước phát triển?",options:["Tuổi thọ","Tự nhiên","Kinh tế","Tập quán"],answer:0},
+{q:"3. Cơ cấu thành phần kinh tế gồm?",options:["3 khu vực","Nông nghiệp","Trong nước và FDI","Công nghiệp"],answer:2},
+{q:"4. Nguồn lực tự nhiên là?",options:["Thương hiệu","Nước, sinh vật, đất","Vốn","Chính sách"],answer:1},
+{q:"5. Ý không đúng nông nghiệp?",options:["Đất chủ yếu","Đối tượng cây vật nuôi","Không gồm chế biến","Phụ thuộc tự nhiên"],answer:2},
+{q:"6. Gia tăng cơ học là?",options:["Sinh-tử","Nhập-xuất cư","Sinh-nhập cư","Sinh-xuất cư"],answer:1},
+{q:"7. Nhân tố quyết định phân bố dân cư?",options:["SX","Ngành","Tự nhiên","Lịch sử"],answer:0},
+{q:"8. Lúa phát triển tốt?",options:["Ẩm thoát nước","Ít phân","Phù sa","Đất sét"],answer:2},
+{q:"9. Sản phẩm viễn thông?",options:["Thư","Bưu phẩm","Bưu kiện","Internet"],answer:3},
+{q:"10. Không đánh giá vận tải?",options:["Cước phí","Khối lượng","Luân chuyển","Cự li"],answer:0},
+
+{q:"11. GTVT là ngành?",options:["Không trực tiếp SX","Không đổi giá trị","Phi vật chất","Liên quan CN"],answer:0},
+{q:"12. Cường quốc kinh tế?",options:["KHCN","XNK","CN chế biến","Hàng không"],answer:1},
+{q:"13. Gia tăng cơ học?",options:["Sinh-tử","Xuất-nhập cư","Sinh-nhập cư","Sinh-xuất cư"],answer:1},
+{q:"14. Cơ cấu sinh học?",options:["LĐ+giới","LĐ+tuổi","Tuổi+giới","Tuổi+VH"],answer:2},
+{q:"15. Thể hiện phân bố dân cư?",options:["Quy mô","Mật độ","Cơ cấu","Loại quần cư"],answer:1},
+{q:"16. Không thuộc cơ cấu tuổi?",options:["Tuổi thọ","Quy mô","LĐ","Dân trí"],answer:3},
+{q:"17. Thuận lợi khó khăn tiếp cận?",options:["Đất","Vị trí","Khoa học","LĐ"],answer:1},
+{q:"18. Phân loại nguồn lực?",options:["Trong/ngoài nước","Trong nước","Ngoài nước","Dân số"],answer:0},
+{q:"19. Lúa tốt nhất?",options:["Ẩm","Ít phân","Phù sa","Đất sét"],answer:2},
+{q:"20. Đường biển chủ yếu?",options:["Ven biển","Quốc tế","Phát triển","Đang phát triển"],answer:1},
+
+{q:"21. DV tài chính gần?",options:["DV","KT-CT","Du lịch","VH"],answer:1},
+{q:"22. Vận chuyển hoang mạc?",options:["Máy bay","Tàu","Ô tô","Lạc đà"],answer:3},
+{q:"23. Ảnh hưởng sức mua?",options:["KT","Dân số","Thu nhập","Phân bố"],answer:2},
+{q:"24. Vai trò rừng?",options:["Điều hòa nước","Lâm sản","Nguyên liệu","Gen"],answer:0},
+{q:"25. Gia tăng dân số?",options:["Sinh-tử","Tổng","Hiệu số cư","Tổng cư"],answer:2},
+{q:"26. Cơ cấu xã hội?",options:["Giới+LĐ","LĐ+tuổi","VH+giới","LĐ+VH"],answer:3},
+{q:"27. Dân đông ở?",options:["Hoa màu","Lúa nước","Khoáng sản","Lâm sản"],answer:1},
+{q:"28. Không ảnh hưởng?",options:["SX","XH","Phát triển","Tuổi thọ"],answer:3},
+{q:"29. Nguồn lực nguồn gốc?",options:["Vị trí","Tự nhiên","KT-XH","TN & NV"],answer:3},
+{q:"30. Nhân tố bấp bênh?",options:["Đất","Nước","Khí hậu","Sinh vật"],answer:2},
+
+{q:"31. Quan trọng nhất NN?",options:["Đất","Đối tượng","Mùa vụ","Tự nhiên"],answer:0},
+{q:"32. Nguồn lực trong nước?",options:["Tự nhiên","KT-XH","Bên trong","Bên ngoài"],answer:2},
+{q:"33. GTVT là?",options:["Không SX","Không đổi","Phi vật","CN"],answer:0},
+{q:"34. CN không khói?",options:["Y tế","Du lịch","Bảo hiểm","Ngân hàng"],answer:1},
+{q:"35. Xuất siêu?",options:["NK>XK","XK>NK","= nhau","?",""],answer:1},
+{q:"36. Động lực dân số?",options:["Sinh","Nhập cư","Tự nhiên","Cơ học"],answer:2},
+{q:"37. Cơ cấu VH?",options:["Dân trí+HV","HV+LĐ","LĐ+dân trí","Khác"],answer:0},
+{q:"38. Quyết định phân bố?",options:["SX","Ngành","Tự nhiên","Lịch sử"],answer:0},
+{q:"39. Dân đông?",options:["Đồng bằng","Núi","Cao nguyên","Thượng nguồn"],answer:0},
+{q:"40. Đối tượng NN?",options:["Máy móc","Tiêu dùng","Cây+vật","Khác"],answer:2},
+
+{q:"41. Đường ô tô dài nhất?",options:["Trung Quốc","Ấn Độ","Hoa Kì","Brasil"],answer:2},
+{q:"42. Du lịch môi trường?",options:["Nghỉ dưỡng","Sinh thái","Không gian","Tham quan"],answer:1},
+{q:"43. Không đúng thị trường?",options:["Ít đối tượng","Trong nước","Thống nhất","Phân công"],answer:0},
+{q:"44. Không đánh giá vận tải?",options:["Cước phí","Khối lượng","Luân chuyển","Cự li"],answer:0}
+];
+
+// ===== START
+function start(){
+  player = document.getElementById("name").value;
+  if(!player) return alert("Nhập tên!");
+
+  let html="";
+  questions.forEach((q,i)=>{
+    html += `<div class="question"><b>${q.q}</b><br>`;
+    q.options.forEach((o,j)=>{
+      html += `<input type="radio" name="q${i}" value="${j}"> ${o}<br>`;
+    });
+    html += `</div>`;
+  });
+
+  document.getElementById("quiz").innerHTML = html;
+}
+
+// ===== SUBMIT
+function submitQuiz(){
+  let score=0;
+
+  questions.forEach((q,i)=>{
+    let ans=document.querySelector(`input[name=q${i}]:checked`);
+    if(ans && parseInt(ans.value)===q.answer) score++;
+  });
+
+  document.getElementById("result").innerText =
+    `${player}: ${score}/44 điểm`;
+
+  db.collection("scores").add({
+    name: player,
+    score: score,
+    time: Date.now()
+  });
+
+  loadBoard();
+}
+
+// ===== BXH
+function loadBoard(){
+  db.collection("scores")
+    .orderBy("score","desc")
+    .limit(10)
+    .get()
+    .then(snap=>{
+      let html="";
+      snap.forEach((doc,i)=>{
+        let d=doc.data();
+        html += `<li>${i+1}. ${d.name} - ${d.score}</li>`;
+      });
+      document.getElementById("leaderboard").innerHTML = html;
+    });
+}
+
+loadBoard();
+
+</script>
+
+</body>
+	</html>
